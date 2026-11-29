@@ -189,6 +189,8 @@ var weiterUeben = false; // Tagespensum geschafft, er uebt trotzdem weiter
 var mixModus = null;     // im Misch-Modus: "ueben" | "klausur"
 var mixRueckruf = null;  // meldet der Huelle, wie die Aufgabe ausging
 var rueck = null;        // Stand vor der letzten gebuchten Antwort (Rueckgaengig)
+var verlauf = [];        // Abbilder der zuletzt beantworteten Aufgaben (Rueckblick, nur ansehen)
+var VERLAUF_MAX = 30;
 
 /* ------------------------------------------------------------
    Speicher (genau ein Schluessel, Format laut Vertrag)
@@ -613,6 +615,7 @@ function geruestBauen() {
   enterEinhaengen();
   zahlenEinhaengen();
   rueckEinhaengen();
+  rueckblickTasten();
   tippenUmleiten();
 }
 
@@ -1151,6 +1154,7 @@ function aufgabeZeichnen(it) {
                       + 'title="Stimmt an dieser Aufgabe etwas nicht? Kurz melden.">⚑ Melden</button>' : "")
     +   '<button type="button" class="ghost lk-zurueck-knopf" id="btnZurueck" style="display:none;" '
     +     'title="Letzte Antwort zurücknehmen (' + RUECK_TASTE + ')">↶ Rückgängig</button>'
+    +   vorherKnopfHtml()
     +   '<div style="flex:1"></div>'
     +   '<button class="primary" id="btnPruefen">'
     +     (klausurLaeuft() ? "Weiter" : it.art === "karte" ? "Aufdecken" : "Prüfen") + "</button>"
@@ -1174,6 +1178,7 @@ function aufgabeZeichnen(it) {
   $("btnSassNicht").addEventListener("click", function () { selbst("sassNicht"); });
   if ($("btnMelden")) $("btnMelden").addEventListener("click", meldenOeffnen);
   $("btnZurueck").addEventListener("click", function () { rueckgaengig(); });
+  vorherKnopfVerdrahten();
   zurueckKnopf();
 
   /* Fokus nur, wenn das Feld schon ganz im Bild ist. WebKit (die Engine der
@@ -1223,7 +1228,7 @@ function tippenUmleiten() {
     var ziel = ev.target;
     if (ziel && (ziel.tagName === "INPUT" || ziel.tagName === "TEXTAREA"
                  || ziel.tagName === "SELECT" || ziel.isContentEditable)) return;
-    if (geprueft) return;
+    if (geprueft || rueckblickOffen()) return;
     var feld = document.querySelector("#lkKoerper input:not([disabled]), #lkKoerper textarea:not([disabled])");
     if (feld) feld.focus();
   });
@@ -1252,6 +1257,7 @@ function pruefen() {
     + (ergebnis.richtig ? "✓ Richtig" : "✗ Nicht ganz")
     + (ergebnis.text ? " — " + ergebnis.text : "") + "</div>"
     + (ergebnis.anhang || "");
+  antwortenOrdnen();
 
   wahl = ergebnis.richtig ? "sass" : "sassNicht";
   $("lkSelbst").style.display = "";
@@ -1281,6 +1287,7 @@ function weiter() {
   rueck = { item: jetzt, store: JSON.stringify(Store.load()), serie: serie,
             fehl: JSON.stringify(fehl), warWackler: warWackler,
             schlange: schlange.slice(), weiterUeben: weiterUeben };
+  if (!MIX) verlaufMerken();
   buchen(jetzt, wahl === "sass");
   if (!MIX && wahl !== "sass") wiedervorlegen(jetzt.id);
   if (MIX) {
@@ -1355,7 +1362,9 @@ function fertigSchirm() {
     +   '<button class="ghost no-print" id="btnTrotzdem">Trotzdem weiterüben</button>'
     +   (rueck ? ' <button class="ghost no-print lk-zurueck-knopf" id="btnZurueck" '
               + 'title="Letzte Antwort zurücknehmen (' + RUECK_TASTE + ')">↶ Rückgängig</button>' : "")
+    +   (vorherKnopfHtml() ? " " + vorherKnopfHtml() : "")
     + "</div>";
+  vorherKnopfVerdrahten();
   $("btnTrotzdem").addEventListener("click", function () {
     weiterUeben = true;
     weiterMachen();
@@ -1432,6 +1441,7 @@ function zurueckKnopf() {
 }
 
 function rueckgaengig() {
+  rueckblickSchliessen();
   if (geprueft && jetzt && !klausurLaeuft()) {
     geprueft = false; wahl = null;
     aufgabeZeichnen(jetzt);
@@ -1440,6 +1450,8 @@ function rueckgaengig() {
   if (MIX) { try { return !!MIX.rueckgaengig(); } catch (e) { return false; } }
   var r = rueck;
   if (!buchungZuruecknehmen()) return false;
+  /* Die zurueckgenommene Aufgabe kommt frisch wieder — ihr Abbild faellt weg. */
+  if (verlauf.length && verlauf[verlauf.length - 1].id === r.item.id) verlauf.pop();
   schlange = r.schlange;
   weiterUeben = r.weiterUeben;
   jetzt = r.item;
@@ -1458,6 +1470,135 @@ function buchungZuruecknehmen() {
   fehl = JSON.parse(r.fehl);
   warWackler = r.warWackler;
   return true;
+}
+
+/* ------------------------------------------------------------
+   Rueckblick ("← Vorherige"): die zuletzt beantworteten Aufgaben noch
+   einmal ansehen — so, wie sie beantwortet wurden, mit Markierung,
+   Loesung und Erklaerung. Nur zum Anschauen: nichts wird neu gewertet.
+   Die laufende Aufgabe bleibt dabei unangetastet (nur ausgeblendet).
+   Gilt fuer die Seite selbst, nicht in "Faellige/Wackler ueben" und
+   der Probeklausur (dort fuehrt die Huelle die Runde).
+   ------------------------------------------------------------ */
+function verlaufMerken() {
+  var karte = $("lkHaupt") && $("lkHaupt").querySelector(".card");
+  if (!karte || !jetzt) return;
+  var bild = karte.cloneNode(true);
+  bild.querySelectorAll(".weiter-zeile, .lk-meldung").forEach(function (el) { el.remove(); });
+  bild.querySelectorAll("[id]").forEach(function (el) { el.removeAttribute("id"); });
+  bild.querySelectorAll("button, input, textarea, select").forEach(function (el) {
+    el.disabled = true; el.tabIndex = -1;
+  });
+  bild.classList.add("lk-rueckblick-karte");
+  verlauf.push({ id: jetzt.id, karte: bild });
+  if (verlauf.length > VERLAUF_MAX) verlauf.shift();
+}
+
+function vorherKnopfHtml() {
+  if (MIX || !verlauf.length) return "";
+  return '<button type="button" class="ghost lk-vorher-knopf no-print" id="btnVorher" '
+       + 'title="Die letzten Fragen samt Lösung ansehen (Pfeiltaste links)">← Vorherige</button>';
+}
+
+function vorherKnopfVerdrahten() {
+  var b = $("btnVorher");
+  if (b) b.addEventListener("click", function () { rueckblickOeffnen(verlauf.length - 1); });
+}
+
+/* Erklaerungen je Antwort (<ul data-lk-ordnen> mit <li data-wert="…">) stehen
+   in derselben Reihenfolge wie die gerade gemischten Antwortknoepfe. */
+function antwortenOrdnen() {
+  var knoepfe = document.querySelectorAll("#lkWahl .wahl-option");
+  if (!knoepfe.length) return;
+  var rang = {};
+  Array.prototype.forEach.call(knoepfe, function (b, n) { rang[b.getAttribute("data-wert")] = n; });
+  Array.prototype.forEach.call(document.querySelectorAll("#lkErgebnis ul[data-lk-ordnen]"), function (ul) {
+    var lis = Array.prototype.slice.call(ul.children);
+    lis.map(function (li, n) {
+      var r = rang[li.getAttribute("data-wert")];
+      return { li: li, k: r === undefined ? 1000 + n : r };
+    }).sort(function (x, y) { return x.k - y.k; })
+      .forEach(function (x) { ul.appendChild(x.li); });
+  });
+}
+
+function rueckblickOffen() { return !!$("lkRueckblick"); }
+
+function rueckblickOeffnen(i) {
+  if (MIX || !verlauf.length) return;
+  i = Math.max(0, Math.min(verlauf.length - 1, i));
+  var haupt = $("lkHaupt");
+  var box = $("lkRueckblick");
+  if (!box) {
+    Array.prototype.forEach.call(haupt.children, function (k) {
+      k.setAttribute("data-lk-versteckt", k.style.display || "-");
+      k.style.display = "none";
+    });
+    box = document.createElement("div");
+    box.id = "lkRueckblick";
+    box.className = "lk-rueckblick";
+    haupt.appendChild(box);
+  }
+  var abstand = verlauf.length - i;
+  box.setAttribute("data-i", i);
+  box.innerHTML =
+      '<div class="lk-rueckblick-kopf no-print">'
+    +   '<span class="info">Rückblick · ' + (abstand === 1 ? "letzte Frage" : abstand + ". letzte Frage")
+    +     ' · nur ansehen</span>'
+    +   '<div style="flex:1"></div>'
+    +   '<button type="button" class="ghost" id="rbAelter"' + (i === 0 ? " disabled" : "") + '>← Ältere</button>'
+    +   '<button type="button" class="ghost" id="rbNeuer"' + (abstand === 1 ? " disabled" : "") + '>Neuere →</button>'
+    +   '<button type="button" class="primary" id="rbZurueck">Zur aktuellen Frage</button>'
+    + "</div>";
+  box.appendChild(verlauf[i].karte.cloneNode(true));
+  $("rbAelter").addEventListener("click", function () { rueckblickOeffnen(i - 1); });
+  $("rbNeuer").addEventListener("click", function () { rueckblickOeffnen(i + 1); });
+  $("rbZurueck").addEventListener("click", rueckblickSchliessen);
+  $("rbZurueck").focus({ preventScroll: true });
+  var oben = haupt.getBoundingClientRect().top;
+  if (oben < 0) window.scrollBy(0, oben - 12);
+}
+
+function rueckblickSchliessen() {
+  var box = $("lkRueckblick");
+  if (!box) return;
+  var haupt = box.parentNode;
+  box.remove();
+  Array.prototype.forEach.call(haupt.children, function (k) {
+    var alt = k.getAttribute("data-lk-versteckt");
+    if (alt === null) return;
+    k.style.display = alt === "-" ? "" : alt;
+    k.removeAttribute("data-lk-versteckt");
+  });
+  var w = $("btnWeiter"), p = $("btnPruefen");
+  var ziel = (w && w.offsetParent) ? w : (p && p.offsetParent) ? p : null;
+  if (ziel) ziel.focus({ preventScroll: true });
+}
+
+/* Pfeil links/rechts blaettert, Esc oder Enter fuehrt zurueck zur laufenden Frage. */
+function rueckblickTasten() {
+  document.addEventListener("keydown", function (ev) {
+    if (ev.altKey || ev.metaKey || ev.ctrlKey || ev.isComposing) return;
+    var ziel = ev.target;
+    if (ziel && (ziel.tagName === "INPUT" || ziel.tagName === "TEXTAREA"
+                 || ziel.tagName === "SELECT" || ziel.isContentEditable)) return;
+    var box = $("lkRueckblick");
+    if (!box) {
+      if (ev.key === "ArrowLeft" && $("btnVorher") && $("btnVorher").offsetParent) {
+        rueckblickOeffnen(verlauf.length - 1); ev.preventDefault();
+      }
+      return;
+    }
+    var i = +box.getAttribute("data-i");
+    if (ev.key === "ArrowLeft") { if (i > 0) rueckblickOeffnen(i - 1); ev.preventDefault(); }
+    else if (ev.key === "ArrowRight") {
+      if (i < verlauf.length - 1) rueckblickOeffnen(i + 1); else rueckblickSchliessen();
+      ev.preventDefault();
+    }
+    else if (ev.key === "Escape" || ev.key === "Enter") {
+      rueckblickSchliessen(); ev.preventDefault(); ev.stopImmediatePropagation();
+    }
+  }, true);
 }
 
 /* Steht im fokussierten Feld schon Text, gehoert ⌘Z dem Feld (Tippfehler zuruecknehmen). */

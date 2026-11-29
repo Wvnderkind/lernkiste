@@ -311,6 +311,8 @@ Regeln dazu:
   Nummer, Enter prüft. Bei einer aufgedeckten Karteikarte ist 1 = „saß“, 2 = „saß nicht“.
 - **Rückgängig (Motor):** ⌘Z / Strg+Z nimmt die letzte Antwort samt Buchung zurück
   (Kapitel „Rückgängig“). Seiten bauen dafür nichts selbst.
+- **Rückblick (Motor):** Pfeil links öffnet den Rückblick bzw. blättert weiter
+  zurück, Pfeil rechts blättert vor bzw. schließt ihn, Esc oder Enter schließt ihn.
 
 ## 7 — Verboten
 
@@ -412,7 +414,8 @@ nur, wenn es mehr als eine Kategorie gibt.
 
 Fortschrittsblock mit Trefferquote und Wackelkandidaten · Balken · Filter nach
 Kategorie und „Nur meine Wackelkandidaten" · „Fortschritt zurücksetzen" ·
-Reihenfolge nach Schwäche (siehe unten) · Rückgängig (⌘Z / Strg+Z) · Enter nach dem Vertrag
+Reihenfolge nach Schwäche (siehe unten) · Rückgängig (⌘Z / Strg+Z) · Rückblick
+(„← Vorherige“) · Enter nach dem Vertrag
 aus Kapitel 6 · Speichern nach Kapitel 2 und 3 · GIFs und Abschlussbildschirm nach
 Kapitel 5. Die Seite muss davon **nichts** selbst bauen.
 
@@ -468,6 +471,26 @@ Voraussetzung: die Aufgabe steckt vollständig in `bauen`/`items` (keine
 Zusatz-Logik außerhalb des Motors) und eine `svg`-Frage kommt ohne Seiten-CSS
 aus, das nur per Klasse greift — für die Ergebnistabelle werden die sichtbaren
 Stile eingefroren.
+
+### Rückblick
+
+Nach der ersten beantworteten Aufgabe steht neben „Weiter“ der Knopf „← Vorherige“.
+Er zeigt die letzten (bis zu 30) beantworteten Aufgaben genau so, wie sie nach dem
+Prüfen aussahen — mit eigener Antwort, Lösung und Erklärung. Das ist **nur Ansehen**:
+nichts wird neu gewertet, die aktuelle Aufgabe bleibt unverändert stehen.
+„← Ältere“ / „Neuere →“ bzw. die Pfeiltasten blättern, „Zur aktuellen Frage“,
+Esc oder Enter führen zurück. Rückgängig entfernt die zurückgenommene Aufgabe auch
+aus dem Rückblick. Der Verlauf lebt nur, solange die Seite offen ist, und gibt es
+nicht in der Fehlerkiste/Probeklausur (`/mix`). Die Seite baut dafür nichts selbst.
+
+### Erklärungen je Antwort (Auswahl-Aufgaben)
+
+Die Antwortknöpfe einer `wahl`-Aufgabe mischt der Motor bei jeder Anzeige neu.
+Steht im `merke` eine Liste mit einer Zeile pro Antwortmöglichkeit, markiert die
+Seite sie so: `<ul data-lk-ordnen>` und jede Zeile `<li data-wert="…">` mit genau
+dem Text der Option (wie in `optionen`, für das Attribut maskiert). Nach dem Prüfen
+sortiert der Motor die Zeilen dann in die angezeigte Reihenfolge; Zeilen ohne
+passenden Wert bleiben unten stehen.
 
 ### Melden
 

@@ -275,3 +275,12 @@ textarea.lk-antwort{
 }
 textarea.lk-antwort:focus{ outline:none; border-color:var(--accent); }
 [data-teil].teil-gewaehlt{ stroke:var(--accent); stroke-width:3; }
+
+/* Rueckblick ("← Vorherige"): beantwortete Aufgaben nur ansehen */
+button.lk-vorher-knopf{ font-size:12.5px; padding:.35rem .7rem; color:var(--text-dim); }
+button.lk-vorher-knopf:hover{ color:var(--text); }
+.lk-rueckblick-kopf{ display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; margin:0 0 .6rem; }
+.lk-rueckblick-kopf .info{ font-size:13px; color:var(--text-dim); }
+.lk-rueckblick-kopf button[disabled]{ opacity:.4; cursor:default; }
+.lk-rueckblick-karte{ opacity:.97; }
+.lk-rueckblick-karte button[disabled]{ cursor:default; }
