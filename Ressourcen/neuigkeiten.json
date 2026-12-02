@@ -1,5 +1,18 @@
 [
   {
+    "datum": "2026-11-29",
+    "punkte": [
+      "Rückblick: Nach der ersten beantworteten Aufgabe steht neben „Weiter“ der Knopf „← Vorherige“. Er zeigt die letzten (bis zu 30) beantworteten Aufgaben so, wie sie nach dem Prüfen aussahen: mit deiner Antwort, der Lösung und der Erklärung. Das ist nur zum Ansehen, nichts wird neu gewertet. Die Pfeiltasten blättern, Esc oder Enter führen zurück zur aktuellen Frage. In der Fehlerkiste und der Probeklausur gibt es den Rückblick nicht.",
+      "Erklärungen je Antwort: Bei Auswahlfragen werden die Antworten bei jeder Anzeige neu gemischt. Hat eine Seite eine Erklärung zu jeder Antwortmöglichkeit, stehen diese Erklärungen nach dem Prüfen jetzt in derselben Reihenfolge wie die Antworten."
+    ]
+  },
+  {
+    "datum": "2026-11-27",
+    "punkte": [
+      "[mac] Die App läuft jetzt schon ab macOS 13 (Ventura, Sonoma, Sequoia und neuer) und auch auf älteren Macs mit Intel-Prozessor."
+    ]
+  },
+  {
     "datum": "2026-11-14",
     "punkte": [
       "Die Seitenleiste lässt sich einklappen, um mehr Platz für die Lernseite zu haben: Knopf ganz links in der Kopfzeile, Menü „Darstellung“ bzw. „Ansicht“ oder ⌃⌘S (Mac) bzw. Strg+Umschalt+S (Windows). Die App merkt sich, ob sie offen oder zu war."
